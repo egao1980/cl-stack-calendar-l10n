@@ -17,6 +17,19 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
+  # macOS: self-hosted first, hosted when the Mac is away or for a fork's pull
+  # request (cl-repository#253, #255). Rules: cl-repository
+  # .github/actions/macos-runner.
+  route:
+    runs-on: ubuntu-latest
+    outputs:
+      map: ${{ steps.mac.outputs.map }}
+    steps:
+      - id: mac
+        uses: egao1980/cl-repository/.github/actions/macos-runner@main
+        with:
+          mode: ${{ vars.SELF_HOSTED_MACOS }}
+
   build:
     strategy:
       fail-fast: false
@@ -28,7 +41,8 @@ jobs:
             triple: darwin-arm64
           - os: windows-latest
             triple: windows-amd64
-    runs-on: ${{ matrix.os }}
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.map)[matrix.os] || matrix.os }}
     container: ${{ startsWith(matrix.os, 'ubuntu') && 'ghcr.io/egao1980/cl-repository/ci-base:latest' || fromJSON('null') }}
     defaults:
       run:
@@ -48,11 +62,17 @@ jobs:
         with:
           phase: install
 
+      # cl-repo run: setup-lisp no longer exports CL_SOURCE_REGISTRY
+      # (cl-repository 5c8af8c), so a bare `ros` does not see the checkout
+      # or the installed deps. `cl-repo run` starts ros with the project
+      # registry (#10).
       - name: Dump SBCL executable
-        shell: bash
+        uses: egao1980/cl-repository/.github/actions/ci@main
         env:
           DUMP_DIR: dist/calendar-l10n-${{ matrix.triple }}
-        run: ros -l scripts/dump-image.lisp -q
+        with:
+          phase: run
+          command: ros -l scripts/dump-image.lisp -q
 
       - name: Smoke binary
         shell: bash

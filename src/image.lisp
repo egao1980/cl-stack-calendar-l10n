@@ -43,6 +43,11 @@
     (ignore-errors (uiop:symbol-call :asdf "CLEAR-CONFIGURATION"))
     (ignore-errors (uiop:symbol-call :asdf "INITIALIZE-SOURCE-REGISTRY"))))
 
+(defvar *bundled-native-libraries* '()
+  "File names under the bundle's lib/, in load order (ICU data, uc, i18n,
+   then the MF2 shim). scripts/dump-image.lisp sets it before the dump;
+   %RETARGET-ICU opens them by absolute path at image start.")
+
 (defun %retarget-icu (lib-dir)
   (setf (uiop:getenv "CL_STACK_ICU_NATIVE") (uiop:native-namestring lib-dir))
   #+windows (%prepend-env "PATH" lib-dir)
@@ -54,9 +59,15 @@
         (when var
           (pushnew (uiop:ensure-directory-pathname lib-dir)
                    (symbol-value var) :test #'equal)))))
-  (when (find-package "CL-STACK-ICU")
-    (setf (symbol-value (find-symbol "*ICU-LOADED*" "CL-STACK-ICU")) nil)
-    (uiop:symbol-call :cl-stack-icu "LOAD-ICU")))
+  (dolist (name *bundled-native-libraries*)
+    (let ((path (merge-pathnames name (uiop:ensure-directory-pathname lib-dir))))
+      (unless (probe-file path)
+        (error "bundled native library missing: ~A" (uiop:native-namestring path)))
+      ;; ICU's static initializers may raise FP exceptions inside dlopen.
+      (#+sbcl sb-int:with-float-traps-masked
+       #+sbcl (:overflow :invalid :divide-by-zero :inexact :underflow)
+       #-sbcl progn
+       (uiop:symbol-call :cffi "LOAD-FOREIGN-LIBRARY" (uiop:native-namestring path))))))
 
 (defun %retarget-tzdata (tz-dir)
   (when (find-package "CL-STACK-TZDATA")
