@@ -71,66 +71,44 @@
                            to)))))
     to))
 
-(defun %first-icu-dir ()
-  (let ((fn (find-symbol "%NATIVE-SEARCH-DIRS" "CL-STACK-ICU")))
-    (unless (and fn (fboundp fn))
-      (error "cl-stack-icu:%native-search-dirs missing"))
-    (or (find-if (lambda (dir)
-                   (and dir
-                        (uiop:directory-exists-p dir)
-                        (or (probe-file (merge-pathnames "libicuuc.dylib" dir))
-                            (probe-file (merge-pathnames "libicuuc.so" dir))
-                            (probe-file (merge-pathnames "libicuuc.so.78" dir))
-                            (probe-file (merge-pathnames "icuuc78.dll" dir)))))
-                 (funcall fn))
-        (error "no ICU native directory found (install cl-stack-icu overlay)"))))
+(defparameter *icu-native-libraries*
+  '("icudata" "icuuc" "icui18n" "cl_stack_icu_mf2")
+  "cl-stack-icu's :native-library components, in the order its .asd loads them.")
 
-(defun %copy-needed-icu (from to)
-  "Copy only the sonames load-icu actually opens — not the unversioned
-   aliases (those doubled icudata from 32MB to 64MB).
+(defun %icu-component (name)
+  (or (asdf:find-component (asdf:find-system "cl-stack-icu") name)
+      (error "cl-stack-icu has no :native-library component ~S" name)))
 
-   %find-lib returns a truename. On a dev machine that is often a Homebrew
-   libicudata.78.3.dylib behind a libicudata.78.dylib symlink; CFFI will
-   not look for the 78.3 basename, so we install under the first candidate
-   name (%lib-candidates), not the resolved filename."
+(defun %copy-loaded-icu (to)
+  "Copy the ICU files asdf-native loaded for cl-stack-icu into TO, each under
+   the first file name its component tries (NATIVE-LIBRARY-NAMES): the loaded
+   truename may be libicudata.79.1.dylib behind a libicudata.79.dylib link.
+   → the copied names, in load order."
   (ensure-directories-exist to)
-  (let ((find-lib (find-symbol "%FIND-LIB" "CL-STACK-ICU"))
-        (candidates (find-symbol "%LIB-CANDIDATES" "CL-STACK-ICU"))
-        (find-mf2 (find-symbol "%FIND-MF2-LIB" "CL-STACK-ICU"))
-        (copied '()))
-    (unless (and find-lib (fboundp find-lib))
-      (error "cl-stack-icu:%find-lib missing"))
-    (dolist (which '(:data :uc :i18n))
-      (let ((src (funcall find-lib from which)))
-        (unless src
-          (error "missing ICU ~A in ~A" which from))
-        (let* ((names (and candidates (fboundp candidates)
-                           (funcall candidates which)))
-               (name (or (first names) (file-namestring (pathname src)))))
-          (%copy-file (pathname src) (merge-pathnames name to))
-          (push name copied))))
-    (let ((mf2 (or (and find-mf2 (fboundp find-mf2) (funcall find-mf2 from))
-                   (find-if #'probe-file
-                            (mapcar (lambda (n) (merge-pathnames n from))
-                                    '("libcl_stack_icu_mf2.dylib"
-                                      "libcl_stack_icu_mf2.so"
-                                      "cl_stack_icu_mf2.dll"))))))
-      (when mf2
-        (let ((name (file-namestring (pathname mf2))))
-          (%copy-file (pathname mf2) (merge-pathnames name to))
-          (push name copied))))
-    (format t "~&; ICU files: ~{~A~^, ~}~%" (nreverse copied))
-    to))
+  (let ((copied '()))
+    (dolist (name *icu-native-libraries*)
+      (let ((src (uiop:symbol-call :asdf-native "LIBRARY-LOADED-PATH" "cl-stack-icu" name))
+            (dest (first (uiop:symbol-call :asdf-native "NATIVE-LIBRARY-NAMES"
+                                           (%icu-component name)))))
+        (unless (pathnamep src)
+          ;; NIL: not loaded; a string: the dynamic linker's own search found
+          ;; it (:system t), so there is no file to bundle.
+          (error "cl-stack-icu ~A was not loaded from a file (~S); install the cl-stack-icu overlay"
+                 name src))
+        (%copy-file src (merge-pathnames dest to))
+        (push dest copied)))
+    (setf copied (nreverse copied))
+    (format t "~&; ICU files: ~{~A~^, ~}~%" copied)
+    copied))
 
 (defun %bundle (dump-dir)
   (let ((lib (merge-pathnames "lib/" dump-dir))
         (tz (merge-pathnames "data/tzdata/" dump-dir))
         (data-zip (merge-pathnames "data.zip" dump-dir))
-        (icu (%first-icu-dir))
         (tz-src (uiop:symbol-call :cl-stack-tzdata "TZDATA-ROOT"))
         (cal-src (uiop:symbol-call :cl-stack-calendars "DEFAULT-DATA-ROOT")))
-    (format t "~&; bundling ICU from ~A~%" icu)
-    (%copy-needed-icu icu lib)
+    (format t "~&; bundling ICU → ~A~%" lib)
+    (setf cl-stack-calendar-l10n::*bundled-native-libraries* (%copy-loaded-icu lib))
     (format t "~&; bundling tzdata from ~A~%" tz-src)
     (%copy-tree tz-src tz)
     (format t "~&; bundling calendar sexps → ~A~%" data-zip)
