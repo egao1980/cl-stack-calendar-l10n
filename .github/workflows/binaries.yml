@@ -62,11 +62,17 @@ jobs:
         with:
           phase: install
 
+      # cl-repo run: setup-lisp no longer exports CL_SOURCE_REGISTRY
+      # (cl-repository 5c8af8c), so a bare `ros` does not see the checkout
+      # or the installed deps. `cl-repo run` starts ros with the project
+      # registry (#10).
       - name: Dump SBCL executable
-        shell: bash
+        uses: egao1980/cl-repository/.github/actions/ci@main
         env:
           DUMP_DIR: dist/calendar-l10n-${{ matrix.triple }}
-        run: ros -l scripts/dump-image.lisp -q
+        with:
+          phase: run
+          command: ros -l scripts/dump-image.lisp -q
 
       - name: Smoke binary
         shell: bash
