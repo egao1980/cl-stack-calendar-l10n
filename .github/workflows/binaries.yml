@@ -64,16 +64,15 @@ jobs:
 
       # cl-repo run: setup-lisp no longer exports CL_SOURCE_REGISTRY
       # (cl-repository 5c8af8c), so a bare `ros` does not see the checkout
-      # or the installed deps. `cl-repo run` starts the lisp with the project
-      # registry (#10). Windows runs Roswell's sbcl directly: `cl-repo run`
-      # cannot spawn `ros` there (egao1980/cl-repository#272).
+      # or the installed deps. `cl-repo run` starts ros with the project
+      # registry (#10).
       - name: Dump SBCL executable
         uses: egao1980/cl-repository/.github/actions/ci@main
         env:
           DUMP_DIR: dist/calendar-l10n-${{ matrix.triple }}
         with:
           phase: run
-          command: ${{ matrix.os == 'windows-latest' && 'sbcl --non-interactive --load scripts/dump-image.lisp' || 'ros -l scripts/dump-image.lisp -q' }}
+          command: ros -l scripts/dump-image.lisp -q
 
       - name: Smoke binary
         shell: bash
