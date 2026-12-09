@@ -1,7 +1,7 @@
 (defsystem "cl-stack-calendar-l10n"
   :version "0.1.3"
   :description "Sample cl-stack app: localize a date across languages and calendar systems, with holidays"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("datetime-protocol"
                "datetime-protocol/calendars"
