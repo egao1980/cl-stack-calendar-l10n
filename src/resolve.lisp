@@ -119,15 +119,15 @@
     (nreverse out)))
 
 (defun resolve-locales (locale-names country-codes)
-  "Locales from --locales, plus primary locales of --countries. Default table if both empty."
+  "Locales from --locales, plus primary locales of --countries. A country with
+no default locale adds none (its holidays are still checked); \"en\" when
+that leaves no locale. Default table if both are empty."
   (let* ((from-locales (flatten-names locale-names))
-         (from-countries
-           (loop for code in (flatten-names country-codes)
-                 for loc = (country-locale code)
-                 collect (or loc
-                             (error 'cli:cli-usage-error
-                                    :message (format nil "no default locale for country ~s" code))))))
+         (codes (flatten-names country-codes))
+         (from-countries (remove nil (mapcar #'country-locale codes))))
     (cond
+      ((and codes (null from-locales) (null from-countries))
+       (list "en"))
       ((and from-locales from-countries)
        (%unique-strings
         (append from-locales

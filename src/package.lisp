@@ -54,6 +54,7 @@
    #:report-calendar-rows
    #:report-holiday-rows
    #:report-holiday-countries
+   #:report-holiday-uncovered
    #:locale-row
    #:locale-row-tag
    #:locale-row-label

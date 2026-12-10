@@ -74,15 +74,18 @@
     (when (report-holiday-countries report)
       (%section stream (format nil "HOLIDAYS  ~A" iso))
       (let ((hits (report-holiday-rows report))
-            (codes (report-holiday-countries report)))
+            (codes (report-holiday-countries report))
+            (uncovered (report-holiday-uncovered report)))
         (if hits
             (dolist (row hits)
               (%row stream
                     (format nil "~A  ~A" (holiday-row-code row) (holiday-row-country row))
                     (holiday-row-name row)))
             (format stream "  none~%"))
+        (when uncovered
+          (format stream "  no data for this date: ~{~A~^, ~}~%" uncovered))
         (format stream "~&  checked ~D countr~:@P · ~D holiday~:P~%"
-                (length codes) (length hits))))
+                (- (length codes) (length uncovered)) (length hits))))
     (terpri stream)
     report))
 

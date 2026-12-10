@@ -10,7 +10,8 @@
   locale-rows
   calendar-rows
   holiday-rows
-  holiday-countries)
+  holiday-countries
+  holiday-uncovered)
 
 (defstruct locale-row
   tag
@@ -121,14 +122,17 @@
                                                         :style style :time nil
                                                         :calendar (calendar-spec-icu-id spec)))))
                    cal-specs)))
-    (make-report
-     :instant instant
-     :zone zone
-     :zone-id (zone-id-string zone)
-     :zoned zoned
-     :date date
-     :rfc3339 (dt:print-rfc3339 zoned)
-     :locale-rows locale-rows
-     :calendar-rows calendar-rows
-     :holiday-rows (if holidays (holidays-on date holiday-codes) nil)
-     :holiday-countries holiday-codes)))
+    (multiple-value-bind (holiday-rows uncovered)
+        (if holidays (holidays-on date holiday-codes) (values nil nil))
+      (make-report
+       :instant instant
+       :zone zone
+       :zone-id (zone-id-string zone)
+       :zoned zoned
+       :date date
+       :rfc3339 (dt:print-rfc3339 zoned)
+       :locale-rows locale-rows
+       :calendar-rows calendar-rows
+       :holiday-rows holiday-rows
+       :holiday-countries holiday-codes
+       :holiday-uncovered uncovered))))

@@ -224,9 +224,20 @@
       (%assoc-ci (locale-language tag) *locale-labels*)
       tag))
 
+(defun %calendar-country-name (code)
+  "English name of CODE (or of the code it is an alias of) from
+cl-stack-calendars' country index, or NIL."
+  (let ((target (or (cal:calendar-alias-target code) code)))
+    (second (assoc target (cal:list-country-calendars)
+                   :test #'string-equal))))
+
 (defun country-label (code)
-  (or (%assoc-ci (string-upcase code) *country-labels*)
-      (string-upcase code)))
+  "English name of an ISO country code: *COUNTRY-LABELS*, then the
+cl-stack-calendars country index, then CODE itself."
+  (let ((code (string-upcase code)))
+    (or (%assoc-ci code *country-labels*)
+        (%calendar-country-name code)
+        code)))
 
 (defun country-locale (code)
   "Primary BCP 47 tag for an ISO country code, or NIL."

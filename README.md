@@ -85,6 +85,15 @@ HOLIDAYS  2024-07-04
  :locales "en,ja" :countries "US" :calendars "gregorian,japanese")
 ```
 
+Holidays for one date: `holidays-on` returns the hit rows and, as a second value, the codes with no answer for that date. Those are codes with no calendar, or a year outside the calendar's coverage (`cl-stack-calendars:calendar-out-of-range`). They are skipped; other conditions pass through. The report prints them as `no data for this date: …`.
+
+```lisp
+(calendar-l10n:holidays-on (datetime-protocol:make-date 2003 1 1) '("US" "TL" "BT"))
+;; => (#S(HOLIDAY-ROW :CODE "US" :COUNTRY "United States" :NAME "New Year's Day")), ("TL" "BT")
+```
+
+Country names come from the table in `src/catalog.lisp`, then from the cl-stack-calendars country index (English). A `--countries` code with no default locale (TL, BT, …) adds no locale; its holidays are still checked.
+
 ## Binary (SBCL image)
 
 CI dumps a self-contained SBCL executable (`save-lisp-and-die`) plus ICU natives and tz/holiday data for **linux-amd64**, **darwin-arm64**, and **windows-amd64**. Artifacts attach to every run; GitHub Releases publish on `v*` tags and `workflow_dispatch`.
